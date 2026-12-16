@@ -143,7 +143,7 @@
   },
   "files": {
     "macOS/oxibonsai": "7f822c12ed4af962ac80c25a160f87a95e4a3d7007d173b1bf402cfda41b1733",
-    "Windows/oxibonsai.exe": "5afe4fba8a5bef741dc419b08abd1826aead1a69ce538fc9e6a89b15b73895c9",
+    "Windows/oxibonsai.exe": "3bb447050500d391f608bfd03f55a5a00d38060a15aa196ecc322954916647ad",
     "WindowsARM/oxibonsai.exe": "16ed07d42b1befdc9e3017be3869c1191fe453f401ee6c6d132931ef0db95402",
     "UPSTREAM-LICENSE.txt": "2e8382841e61713caa8e006d3e73843851736cc3a8b145e476d0356e11bfe402"
   }

@@ -215,7 +215,12 @@ class UpdaterGitTests(unittest.TestCase):
             git("config", "user.email", "fixture@example.com")
             (checkout / "upstream.json").write_text('{"version":"0.2.3"}')
             (checkout / "unrelated.txt").write_text("preserved")
-            git("add", "upstream.json", "unrelated.txt")
+            for path in UPDATE.EVIDENCE:
+                stale = checkout / UPDATE.RESOURCE / path
+                stale.parent.mkdir(parents=True, exist_ok=True)
+                stale.write_text("{}\n")
+            git("add", "upstream.json", "unrelated.txt",
+                *(f"{UPDATE.RESOURCE}/{path}" for path in UPDATE.EVIDENCE))
             git("commit", "-qm", "base")
             git("remote", "add", "origin", str(remote))
             git("push", "-q", "origin", "HEAD:main")
@@ -231,6 +236,8 @@ class UpdaterGitTests(unittest.TestCase):
                 UPDATE.update(artifacts, expected)
                 changed = set(git("diff", "--name-only", expected, "HEAD").splitlines())
                 self.assertEqual(changed, set(UPDATE.PATHS))
+                for path in UPDATE.EVIDENCE:
+                    self.assertFalse((checkout / UPDATE.RESOURCE / path).exists())
                 self.assertEqual(git("rev-parse", "HEAD"), git("rev-parse", "origin/main"))
                 self.assertEqual((checkout / "unrelated.txt").read_text(), "preserved")
                 with self.assertRaisesRegex(RuntimeError, "main advanced"):

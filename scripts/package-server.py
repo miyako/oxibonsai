@@ -15,6 +15,47 @@ BUILD = module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
 ROOT = BUILD.ROOT
 
+WINDOWS_TARGETS = (
+    ("x86_64-pc-windows-msvc", "Windows", "oxibonsai.exe"),
+    ("aarch64-pc-windows-msvc", "WindowsARM", "oxibonsai-arm64.exe"),
+)
+SIGNING_SOURCE = {
+    "repository": "miyako/oxibonsai",
+    "repository_id": "1311512227",
+    "owner_id": "1725068",
+    "workflow_ref": "miyako/oxibonsai/.github/workflows/windows-signing.yml@refs/heads/main",
+    "ref": "refs/heads/main",
+    "event": "workflow_dispatch",
+}
+SIGNING_WORKFLOW_PREFIX = "miyako/4d-windows-signing/.github/workflows/sign-windows.yml@"
+
+
+def evidence_path(binary):
+    return binary.with_name(binary.name + ".signing-evidence.json")
+
+
+def verify_signing_evidence(binary, target, policy, build_sha, file_sha):
+    evidence = json.loads(evidence_path(binary).read_text())
+    if evidence.get("schema_version") != 1:
+        raise RuntimeError(f"{target}: unsupported signing evidence schema")
+    source = evidence.get("source") or {}
+    for key, value in SIGNING_SOURCE.items():
+        if source.get(key) != value:
+            raise RuntimeError(f"{target}: signing evidence source mismatch for {key}")
+    if not str(source.get("service_workflow_ref", "")).startswith(SIGNING_WORKFLOW_PREFIX):
+        raise RuntimeError(f"{target}: signing evidence service workflow mismatch")
+    files = evidence.get("files") or []
+    if len(files) != 1 or files[0].get("path") != policy:
+        raise RuntimeError(f"{target}: signing evidence file set mismatch")
+    record = files[0]
+    if record.get("original_sha256") != build_sha:
+        raise RuntimeError(f"{target}: signed binary does not match the pinned build")
+    if record.get("signed_sha256") != file_sha or record.get("original_sha256") == file_sha:
+        raise RuntimeError(f"{target}: signing evidence checksum mismatch")
+    signature = record.get("signature") or {}
+    if signature.get("valid") is not True or signature.get("timestamped") is not True:
+        raise RuntimeError(f"{target}: signing evidence is not a valid timestamped signature")
+
 
 def package(artifacts, output):
     pin = json.loads((ROOT / "upstream.json").read_text())
@@ -94,10 +135,6 @@ def verify(output):
             raise RuntimeError(f"Packaged binary checksum mismatch: {path}")
     if manifest.get("checksum_stage") != "pre-component-signing":
         raise RuntimeError("Missing pre-signing checksum scope")
-    actual = {path for path in BUILD.CONTRACT.sizes(output)
-              if not path.endswith(".signing-evidence.json")}
-    if actual != paths | {"source.json"}:
-        raise RuntimeError(f"Unexpected resource closure: {actual}")
     mac_dependencies = BUILD.CONTRACT.audit(
         output / "macOS" / "oxibonsai", "universal-apple-darwin",
     )
@@ -113,13 +150,25 @@ def verify(output):
             )
             if BUILD.sha256(thin) != manifest["builds"][target]["binary_sha256"]:
                 raise RuntimeError(f"{target}: build/package slice checksum mismatch")
-    for target, platform in (("x86_64-pc-windows-msvc", "Windows"),
-                             ("aarch64-pc-windows-msvc", "WindowsARM")):
+    sidecars = set()
+    for target, platform, policy in WINDOWS_TARGETS:
         binary = output / platform / "oxibonsai.exe"
-        if BUILD.sha256(binary) != manifest["builds"][target]["binary_sha256"]:
-            raise RuntimeError(f"{target}: build/package binary mismatch")
+        build_sha = manifest["builds"][target]["binary_sha256"]
+        binary_sha = BUILD.sha256(binary)
+        sidecar = evidence_path(binary)
+        if binary_sha == build_sha:
+            if sidecar.exists():
+                raise RuntimeError(f"{target}: stale signing evidence for unsigned binary")
+        else:
+            if not sidecar.is_file():
+                raise RuntimeError(f"{target}: build/package binary mismatch")
+            verify_signing_evidence(binary, target, policy, build_sha, binary_sha)
+            sidecars.add(sidecar.relative_to(output).as_posix())
         if BUILD.CONTRACT.audit(binary, target) != manifest["builds"][target]["runtime_dependencies"]:
             raise RuntimeError(f"{target}: runtime audit mismatch")
+    actual = set(BUILD.CONTRACT.sizes(output))
+    if actual != paths | {"source.json"} | sidecars:
+        raise RuntimeError(f"Unexpected resource closure: {actual}")
 
 
 if __name__ == "__main__":

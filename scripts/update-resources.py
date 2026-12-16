@@ -17,7 +17,9 @@ ROOT = PACKAGE.ROOT
 RESOURCE = "oxibonsai/Resources/bin"
 FILES = ("macOS/oxibonsai", "Windows/oxibonsai.exe", "WindowsARM/oxibonsai.exe",
          "UPSTREAM-LICENSE.txt", "source.json")
-PATHS = tuple(f"{RESOURCE}/{path}" for path in FILES)
+EVIDENCE = ("Windows/oxibonsai.exe.signing-evidence.json",
+            "WindowsARM/oxibonsai.exe.signing-evidence.json")
+PATHS = tuple(f"{RESOURCE}/{path}" for path in (*FILES, *EVIDENCE))
 
 
 def git(*args):
@@ -48,9 +50,12 @@ def update(artifacts, expected):
         destination = ROOT / RESOURCE / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(artifacts / path, destination)
+    for path in EVIDENCE:
+        (ROOT / RESOURCE / path).unlink(missing_ok=True)
     (ROOT / RESOURCE / "macOS" / "oxibonsai").chmod(0o755)
     PACKAGE.verify(ROOT / RESOURCE)
-    git("add", "--", *PATHS)
+    git("add", "--", *(path for path in PATHS
+                       if (ROOT / path).exists() or git("ls-files", "--", path)))
     staged = set(git("diff", "--cached", "--name-only").splitlines())
     if not staged <= set(PATHS):
         raise RuntimeError(f"Refusing unexpected staged files: {staged}")
