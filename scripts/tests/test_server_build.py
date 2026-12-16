@@ -160,6 +160,14 @@ class ServerBuildTests(unittest.TestCase):
                         side_effect=lambda path, base: PureWindowsPath(relative_to(path, base)),
                     ):
                 PACKAGE.package(root, output)
+                sidecar = PACKAGE.evidence_path(output / "Windows" / "oxibonsai.exe")
+                sidecar.write_text("{}\n")
+                with self.assertRaisesRegex(RuntimeError, "stale signing evidence"):
+                    PACKAGE.verify(output)
+                sidecar.unlink()
+                (output / "Windows" / "oxibonsai.exe").write_bytes(b"tampered")
+                with self.assertRaisesRegex(RuntimeError, "checksum"):
+                    PACKAGE.verify(output)
             chmod.assert_called_once_with(output / "macOS" / "oxibonsai", 0o755)
             provenance = json.loads((output / "source.json").read_text())
             self.assertEqual(set(provenance["files"]), {
@@ -169,9 +177,47 @@ class ServerBuildTests(unittest.TestCase):
             self.assertEqual(len(provenance["builds"]), 4)
             if os.name != "nt":
                 self.assertTrue((output / "macOS" / "oxibonsai").stat().st_mode & 0o111)
-            (output / "Windows" / "oxibonsai.exe").write_bytes(b"tampered")
-            with self.assertRaisesRegex(RuntimeError, "checksum"):
-                PACKAGE.verify(output)
+
+    def test_signing_evidence_requires_pinned_build_and_signed_checksum(self):
+        target, policy = "x86_64-pc-windows-msvc", "oxibonsai.exe"
+        build_sha, file_sha = "1" * 64, "2" * 64
+
+        def valid_evidence():
+            return {
+                "schema_version": 1,
+                "source": {**PACKAGE.SIGNING_SOURCE,
+                           "service_workflow_ref": PACKAGE.SIGNING_WORKFLOW_PREFIX + "abc"},
+                "files": [{
+                    "path": policy,
+                    "original_sha256": build_sha,
+                    "signed_sha256": file_sha,
+                    "signature": {"valid": True, "timestamped": True},
+                }],
+            }
+
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp) / "Windows" / "oxibonsai.exe"
+            binary.parent.mkdir()
+            binary.write_bytes(b"signed")
+            sidecar = PACKAGE.evidence_path(binary)
+
+            def check(mutate, message):
+                evidence = valid_evidence()
+                mutate(evidence)
+                sidecar.write_text(json.dumps(evidence))
+                with self.assertRaisesRegex(RuntimeError, message):
+                    PACKAGE.verify_signing_evidence(binary, target, policy, build_sha, file_sha)
+
+            sidecar.write_text(json.dumps(valid_evidence()))
+            PACKAGE.verify_signing_evidence(binary, target, policy, build_sha, file_sha)
+            check(lambda e: e["source"].update(repository="other/repo"), "source mismatch")
+            check(lambda e: e["source"].update(service_workflow_ref="other/workflow"), "service workflow")
+            check(lambda e: e["files"][0].update(path="other.exe"), "file set mismatch")
+            check(lambda e: e["files"][0].update(original_sha256="3" * 64), "pinned build")
+            check(lambda e: e["files"][0].update(signed_sha256="4" * 64), "checksum mismatch")
+            check(lambda e: e["files"][0].update(signed_sha256=build_sha), "checksum mismatch")
+            check(lambda e: e["files"][0]["signature"].update(valid=False), "valid timestamped")
+            check(lambda e: e["files"][0]["signature"].update(timestamped=False), "valid timestamped")
 
     def test_build_provenance_rejects_wrong_lock_features_and_toolchain(self):
         with tempfile.TemporaryDirectory() as temp:

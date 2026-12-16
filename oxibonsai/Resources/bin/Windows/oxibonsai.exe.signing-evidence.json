@@ -8,19 +8,19 @@
     "service_workflow_ref": "miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4",
     "ref": "refs/heads/main",
     "event": "workflow_dispatch",
-    "commit": "b6265944de744490dd772b902fa0a5040dd68807",
-    "run_id": "49806244708",
+    "commit": "5b032e79b1fd491aca8a1bc5b5669add104b82e7",
+    "run_id": "49751598665",
     "run_attempt": "1",
-    "artifact_id": "17004487513",
-    "artifact_sha256": "93741580daa1b499170edaca36e60abde6030f4c90c099ced20d3c7af24127f6",
+    "artifact_id": "16975234814",
+    "artifact_sha256": "e150839275bb23add80ae2bfcb9e453f5c48480802547ea375773ff2d5a93b38",
     "policy_ref": "miyako/4d-windows-signing@refs/heads/main",
-    "policy_sha": "718eb9dacb34bfab9e7da58c1ff425f78fec70ea"
+    "policy_sha": "04844fd43bea94c68ab62630c9a97e854b140da2"
   },
   "files": [
     {
       "path": "oxibonsai.exe",
-      "original_sha256": "3bb447050500d391f608bfd03f55a5a00d38060a15aa196ecc322954916647ad",
-      "signed_sha256": "5afe4fba8a5bef741dc419b08abd1826aead1a69ce538fc9e6a89b15b73895c9",
+      "original_sha256": "a805afd15a11befedcf5d72a61394832df68a20f2338622ba23a475381ea1289",
+      "signed_sha256": "3bb447050500d391f608bfd03f55a5a00d38060a15aa196ecc322954916647ad",
       "signature": {
         "path": "oxibonsai.exe",
         "valid": true,

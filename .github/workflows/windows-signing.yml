@@ -22,6 +22,26 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Require unsigned pinned Windows binaries
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          manifest = json.loads(Path("oxibonsai/Resources/bin/source.json").read_text(encoding="utf-8"))
+          targets = (
+              ("Windows/oxibonsai.exe", "x86_64-pc-windows-msvc"),
+              ("WindowsARM/oxibonsai.exe", "aarch64-pc-windows-msvc"),
+          )
+          for rel, target in targets:
+              path = Path("oxibonsai/Resources/bin") / rel
+              actual = hashlib.sha256(path.read_bytes()).hexdigest()
+              pinned = manifest["builds"][target]["binary_sha256"]
+              if not (actual == pinned == manifest["files"][rel]):
+                  raise SystemExit(f"{rel}: committed binary is not the pinned unsigned build")
+              if Path(str(path) + ".signing-evidence.json").exists():
+                  raise SystemExit(f"{rel}: refusing to re-sign a binary that already has signing evidence")
+          PY
       - name: Stage exact policy PE files
         run: |
           set -euo pipefail
@@ -113,12 +133,18 @@ jobs:
               if hashlib.sha256(original.read_bytes()).hexdigest() != record["original_sha256"]:
                   raise SystemExit(f"{policy} original hash mismatch")
               target = Path(item["source"])
+              if hashlib.sha256(target.read_bytes()).hexdigest() != record["original_sha256"]:
+                  raise SystemExit(f"{policy} committed binary does not match the signed input")
               target.parent.mkdir(parents=True, exist_ok=True)
               shutil.copyfile(signed, target)
               per_file = dict(evidence)
               per_file["files"] = [record]
               Path(str(target) + ".signing-evidence.json").write_text(
                   json.dumps(per_file, indent=2) + "\n", encoding="utf-8")
+              rel = target.relative_to("oxibonsai/Resources/bin").as_posix()
+              manifest["files"][rel] = record["signed_sha256"]
+          Path("oxibonsai/Resources/bin/source.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
           print("Wrote signed binaries and evidence:", ", ".join(sorted(expected)))
           PY
       - name: Open signed-binary pull request
@@ -129,7 +155,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "${{ env.BRANCH }}"
-          git add -- "oxibonsai/Resources/bin/Windows/oxibonsai.exe" "oxibonsai/Resources/bin/Windows/oxibonsai.exe.signing-evidence.json" "oxibonsai/Resources/bin/WindowsARM/oxibonsai.exe" "oxibonsai/Resources/bin/WindowsARM/oxibonsai.exe.signing-evidence.json"
+          git add -- "oxibonsai/Resources/bin/Windows/oxibonsai.exe" "oxibonsai/Resources/bin/Windows/oxibonsai.exe.signing-evidence.json" "oxibonsai/Resources/bin/WindowsARM/oxibonsai.exe" "oxibonsai/Resources/bin/WindowsARM/oxibonsai.exe.signing-evidence.json" "oxibonsai/Resources/bin/source.json"
           git diff --cached --quiet && { echo "No signed binary changes."; exit 0; }
           git commit -m "Sign committed Windows binaries"
           git push origin "HEAD:${{ env.BRANCH }}"
