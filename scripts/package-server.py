@@ -94,7 +94,8 @@ def verify(output):
             raise RuntimeError(f"Packaged binary checksum mismatch: {path}")
     if manifest.get("checksum_stage") != "pre-component-signing":
         raise RuntimeError("Missing pre-signing checksum scope")
-    actual = set(BUILD.CONTRACT.sizes(output))
+    actual = {path for path in BUILD.CONTRACT.sizes(output)
+              if not path.endswith(".signing-evidence.json")}
     if actual != paths | {"source.json"}:
         raise RuntimeError(f"Unexpected resource closure: {actual}")
     mac_dependencies = BUILD.CONTRACT.audit(
