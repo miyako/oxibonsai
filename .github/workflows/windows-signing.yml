@@ -129,7 +129,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "${{ env.BRANCH }}"
-          git add -- "oxibonsai/Resources/bin/Windows/oxibonsai.exe" "oxibonsai/Resources/bin/Windows/oxibonsai.exe.signing-evidence.json"
+          git add -- "oxibonsai/Resources/bin/Windows/oxibonsai.exe" "oxibonsai/Resources/bin/Windows/oxibonsai.exe.signing-evidence.json" "oxibonsai/Resources/bin/WindowsARM/oxibonsai.exe" "oxibonsai/Resources/bin/WindowsARM/oxibonsai.exe.signing-evidence.json"
           git diff --cached --quiet && { echo "No signed binary changes."; exit 0; }
           git commit -m "Sign committed Windows binaries"
           git push origin "HEAD:${{ env.BRANCH }}"
