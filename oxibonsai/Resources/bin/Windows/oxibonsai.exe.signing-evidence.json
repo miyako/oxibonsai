@@ -8,19 +8,19 @@
     "service_workflow_ref": "miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4",
     "ref": "refs/heads/main",
     "event": "workflow_dispatch",
-    "commit": "5b032e79b1fd491aca8a1bc5b5669add104b82e7",
-    "run_id": "49751598665",
+    "commit": "21679807465077f5023c5c9a21888dca092e6efc",
+    "run_id": "49795557822",
     "run_attempt": "1",
-    "artifact_id": "16975234814",
-    "artifact_sha256": "e150839275bb23add80ae2bfcb9e453f5c48480802547ea375773ff2d5a93b38",
+    "artifact_id": "16996863545",
+    "artifact_sha256": "20d5be855b1884ca25e3bc2e98ed15c76bfd1d689c95e6274f6e83021f074945",
     "policy_ref": "miyako/4d-windows-signing@refs/heads/main",
-    "policy_sha": "04844fd43bea94c68ab62630c9a97e854b140da2"
+    "policy_sha": "718eb9dacb34bfab9e7da58c1ff425f78fec70ea"
   },
   "files": [
     {
       "path": "oxibonsai.exe",
-      "original_sha256": "a805afd15a11befedcf5d72a61394832df68a20f2338622ba23a475381ea1289",
-      "signed_sha256": "3bb447050500d391f608bfd03f55a5a00d38060a15aa196ecc322954916647ad",
+      "original_sha256": "3bb447050500d391f608bfd03f55a5a00d38060a15aa196ecc322954916647ad",
+      "signed_sha256": "6882965b0e0738cff01a8381c69068147414d0ee8f92a356ef253d329e1c6765",
       "signature": {
         "path": "oxibonsai.exe",
         "valid": true,
@@ -29,7 +29,7 @@
         "signer_thumbprint": "87A4468E9C564453AE0B2AC14E37C4844F54196E",
         "signer_root_sha256": "5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270",
         "timestamped": true,
-        "timestamp_subject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7D00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+        "timestamp_subject": "CN=Microsoft Public RSA Time Stamping Authority, OU=nShield TSS ESN:7A00-05E0-D947, OU=Microsoft America Operations, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
         "timestamp_root_sha256": "5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270"
       }
     }
