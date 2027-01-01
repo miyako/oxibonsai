@@ -1,11 +1,6 @@
 name: Publish
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'oxibonsai/Project/Sources/**'
-      - 'oxibonsai/Resources/**'
   pull_request:
     paths:
       - 'oxibonsai/**'
@@ -15,6 +10,7 @@ on:
       - 'component-dependencies.json'
       - '.github/actions/compile-component/**'
       - '.github/workflows/publish.yml'
+      - 'Info.plist'
   workflow_dispatch:
     inputs:
       use_self_hosted:
@@ -99,23 +95,29 @@ jobs:
           test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
           python3 scripts/package-server.py --verify-only --output oxibonsai/Resources/bin
           oxibonsai/Resources/bin/macOS/oxibonsai --version
-      - name: Bump component version locally, before generated files
+      - name: Bump component version locally from Info.plist, before generated files
         id: version
+        uses: miyako/4D/.github/actions/component-version@v1
+        with:
+          mode: ${{ inputs.mode || 'patch' }}
+          commit: "false"
+      - name: Commit bumped version metadata locally
         env:
-          VERSION_MODE: ${{ inputs.mode || 'patch' }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          npm version "$VERSION_MODE" --no-git-tag-version
-          version=$(node -p 'require("./package.json").version')
-          echo "version=$version" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- package.json
-          git commit -m "Bump component to $version" \
+          git add -- Info.plist package.json
+          git commit -m "Bump component to $VERSION" \
             -m "Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>"
-          git tag "$version"
+          git tag "$VERSION"
       - name: Compile and verify committed resources
         uses: ./.github/actions/compile-component
+      - name: Convert component layout
+        uses: miyako/4D/.github/actions/component-layout@v1
+        with:
+          product_path: Components/oxibonsai.4dbase
       - name: Setup signing keychain
         id: keychain
         uses: miyako/4D/.github/actions/deployment-setup-keychain@v1

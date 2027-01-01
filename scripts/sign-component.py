@@ -22,7 +22,8 @@ def code_files(product):
                     result.append(path)
     if not any("Libraries" in path.relative_to(product).parts for path in result):
         raise RuntimeError("No generated Mach-O Libraries found; refusing CLI-only signing")
-    if product / "Resources/bin/macOS/oxibonsai" not in result:
+    if (product / "Contents/Resources/bin/macOS/oxibonsai" not in result
+            and product / "Resources/bin/macOS/oxibonsai" not in result):
         raise RuntimeError("Missing native CLI from signing coverage")
     return sorted(result, key=lambda path: (-len(path.parts), str(path)))
 
@@ -56,7 +57,8 @@ def sign(product, dmg, archive):
         verify_signature(path, team)
     inventory = {path.relative_to(product).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                  for path in files}
-    (product / "Resources" / "signed-code.json").write_text(
+    res_dir = product / "Contents" / "Resources" if (product / "Contents" / "Resources").is_dir() else product / "Resources"
+    (res_dir / "signed-code.json").write_text(
         json.dumps({"checksum_stage": "final-component-signing", "files": inventory}, indent=2) + "\n",
     )
     run("hdiutil", "create", "-format", "UDBZ", "-srcfolder", str(product), str(dmg))
